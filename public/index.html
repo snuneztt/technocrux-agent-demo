@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Agent Demo - Gestión de Órdenes</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-image: url(assets/crux.png), linear-gradient(to bottom, rgba(0, 67, 144, 1), rgba(0, 20, 90, 1));
+            background-position: top left, top left;
+            background-size: 100%, 100%;
+            background-repeat: repeat;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 1200px;
+            height: 80vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 300px;
+            background: #f8f9fa;
+            border-right: 1px solid #e9ecef;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: #2c3e50;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            opacity: 0.8;
+            font-size: 14px;
+        }
+
+        .chat-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            overflow-x: scroll;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow: auto;
+            margin-bottom: 20px;
+            padding: 10px;
+            border: 1px solid #e9ecef;
+            border-radius: 10px;
+            background: #fafafa;
+        }
+
+        .message {
+            margin-bottom: 15px;
+            display: flex;
+            align-items: flex-start;
+        }
+
+        .message.user {
+            justify-content: flex-end;
+        }
+
+        .message-content {
+            max-width: 70%;
+            padding: 12px 16px;
+            border-radius: 18px;
+            word-wrap: break-word;
+        }
+
+        .message.user .message-content {
+            background: #007bff;
+            color: white;
+            border-bottom-right-radius: 5px;
+        }
+
+        .message.assistant .message-content {
+            background: white;
+            border: 1px solid #e9ecef;
+            border-bottom-left-radius: 5px;
+        }
+
+        .message-time {
+            font-size: 11px;
+            opacity: 0.6;
+            margin-top: 5px;
+        }
+
+        .chat-input {
+            display: flex;
+            gap: 10px;
+        }
+
+        .chat-input input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 1px solid #e9ecef;
+            border-radius: 25px;
+            outline: none;
+            font-size: 14px;
+        }
+
+        .chat-input input:focus {
+            border-color: #007bff;
+        }
+
+        .send-button {
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 45px;
+            height: 45px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+        }
+
+        .send-button:hover {
+            background: #0056b3;
+        }
+
+        .send-button:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+
+        .demo-section {
+            margin-bottom: 20px;
+        }
+
+        .demo-section h3 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        .demo-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .demo-button {
+            background: white;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 10px 12px;
+            cursor: pointer;
+            font-size: 13px;
+            text-align: left;
+            transition: all 0.2s;
+        }
+
+        .demo-button:hover {
+            background: #f8f9fa;
+            border-color: #007bff;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 15px;
+            padding: 10px;
+            background: #e8f5e8;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+
+        .status-indicator.disconnected {
+            background: #f8d7da;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background: #28a745;
+            border-radius: 50%;
+        }
+
+        .status-dot.disconnected {
+            background: #dc3545;
+        }
+
+        .loading {
+            display: none;
+            align-items: center;
+            gap: 8px;
+            color: #6c757d;
+            font-size: 13px;
+        }
+
+        .loading.show {
+            display: flex;
+        }
+
+        .spinner {
+            width: 16px;
+            height: 16px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #007bff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .clear-button {
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 12px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+
+        .clear-button:hover {
+            background: #c82333;
+        }
+
+        .message.assistant .message-content {
+            background: white;
+            border: 1px solid #e9ecef;
+            border-bottom-left-radius: 5px;
+            /* Añade tipografía y espaciado para texto largo */
+            line-height: 1.5;
+        }
+        .message-content h1,
+        .message-content h2,
+        .message-content h3 {
+            margin: 8px 0 6px;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        .message-content h1 { font-size: 18px; }
+        .message-content h2 { font-size: 16px; }
+        .message-content h3 { font-size: 15px; }
+
+        .message-content p { margin: 6px 0; }
+
+        .message-content ul,
+        .message-content ol {
+            margin: 6px 0 6px 18px;
+        }
+
+        .message-content li { margin: 4px 0; }
+
+        .message-content hr {
+            border: 0;
+            border-top: 1px solid #e9ecef;
+            margin: 10px 0;
+        }
+
+        .message-content code {
+            background: #f3f4f6;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+            font-size: 12px;
+        }
+
+        .message-content pre {
+            background: #0b1020;
+            color: #e5e7eb;
+            padding: 10px;
+            border-radius: 8px;
+            overflow: auto;
+            margin: 8px 0;
+        }
+        .message-content pre code {
+            background: transparent;
+            padding: 0;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar">
+            <div class="status-indicator" id="statusIndicator">
+                <div class="status-dot" id="statusDot"></div>
+                <span id="statusText">Conectando...</span>
+            </div>
+
+            <div class="demo-section">
+                <h3>🚀 Ejemplos de Consultas</h3>
+                <div class="demo-buttons">
+                    <button class="demo-button" onclick="sendDemoMessage('¿Cuál es el estado de la orden ORD-001?')">
+                        Estado de orden ORD-001
+                    </button>
+                    <button class="demo-button" onclick="sendDemoMessage('Busca todas las órdenes de Juan Pérez')">
+                        Órdenes de Juan Pérez
+                    </button>
+                    <button class="demo-button" onclick="sendDemoMessage('Muéstrame las órdenes en proceso')">
+                        Órdenes en proceso
+                    </button>
+                    <button class="demo-button" onclick="sendDemoMessage('Actualiza la orden ORD-001 a estado enviado')">
+                        Actualizar orden
+                    </button>
+                    <button class="demo-button" onclick="sendDemoMessage('Busca órdenes con iPhone')">
+                        Buscar por producto
+                    </button>
+                    <button class="demo-button" onclick="sendDemoMessage('Crea una nueva orden para Ana con un MacBook Pro')">
+                        Crear nueva orden
+                    </button>
+                </div>
+            </div>
+
+            <div class="demo-section">
+                <h3>📊 Información del Demo</h3>
+                <div style="font-size: 12px; color: #6c757d; line-height: 1.4;">
+                    <p>• AI Agent con MCP Server</p>
+                    <p>• Gestión completa de órdenes</p>
+                    <p>• Búsqueda y filtrado</p>
+                    <p>• Actualizaciones en tiempo real</p>
+                    <p>• Interfaz conversacional</p>
+                </div>
+            </div>
+
+            <button class="clear-button" onclick="clearChat()">
+                🗑️ Limpiar Chat
+            </button>
+        </div>
+
+        <div class="main-content">
+            <div class="header">
+                <h1>🤖 AI Agent Demo</h1>
+                <p>Asistente Inteligente para Gestión de Órdenes de Compra</p>
+            </div>
+
+            <div class="chat-container">
+                <div class="chat-messages" id="chatMessages">
+                    <div class="message assistant">
+                        <div class="message-content">
+                            ¡Hola! Soy tu asistente AI especializado en gestión de órdenes de compra.
+                            Puedo ayudarte a consultar órdenes, actualizar estados, buscar información
+                            y mucho más. ¿En qué puedo ayudarte hoy?
+                        </div>
+                        <div class="message-time">Ahora</div>
+                    </div>
+                </div>
+
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                    <span>Procesando...</span>
+                </div>
+
+                <div class="chat-input">
+                    <input type="text" id="messageInput" placeholder="Escribe tu consulta aquí..."
+                           onkeypress="handleKeyPress(event)">
+                    <button class="send-button" id="sendButton" onclick="sendMessage()">
+                        ➤
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CDN de marked -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <script>
+        const WS_URL = 'ws://localhost:3100';
+        let ws = null;
+        let isLoading = false;
+        let reconnectAttempts = 0;
+        const maxReconnectAttempts = 5;
+        
+        marked.setOptions({
+            breaks: true,          // Respeta saltos de línea simples
+            gfm: true,             // GitHub Flavored Markdown
+        });
+
+        // Initialize WebSocket connection
+        function initWebSocket() {
+            try {
+                ws = new WebSocket(WS_URL);
+                
+                ws.onopen = function(event) {
+                    console.log('🔌 WebSocket connected');
+                    updateConnectionStatus(true);
+                    reconnectAttempts = 0;
+                };
+                
+                ws.onmessage = function(event) {
+                    try {
+                        const data = JSON.parse(event.data);
+                        handleWebSocketMessage(data);
+                    } catch (error) {
+                        console.error('❌ Error parsing WebSocket message:', error);
+                    }
+                };
+                
+                ws.onclose = function(event) {
+                    console.log('🔌 WebSocket disconnected');
+                    updateConnectionStatus(false);
+                    
+                    // Attempt to reconnect
+                    if (reconnectAttempts < maxReconnectAttempts) {
+                        reconnectAttempts++;
+                        console.log(`🔄 Attempting to reconnect (${reconnectAttempts}/${maxReconnectAttempts})...`);
+                        setTimeout(initWebSocket, 2000 * reconnectAttempts);
+                    }
+                };
+                
+                ws.onerror = function(error) {
+                    console.error('❌ WebSocket error:', error);
+                    updateConnectionStatus(false);
+                };
+                
+            } catch (error) {
+                console.error('❌ Failed to create WebSocket connection:', error);
+                updateConnectionStatus(false);
+            }
+        }
+
+        // Handle incoming WebSocket messages
+        function handleWebSocketMessage(data) {
+            switch (data.type) {
+                case 'connection':
+                    console.log('✅ Connected to AI Agent');
+                    break;
+                    
+                case 'typing':
+                    setLoading(true);
+                    break;
+                    
+                case 'chat_response':
+                    setLoading(false);
+                    addMessage('assistant', data.message);
+                    break;
+                    
+                case 'error':
+                    setLoading(false);
+                    addMessage('assistant', `Error: ${data.message}`);
+                    break;
+                    
+                case 'pong':
+                    console.log('🏓 Pong received');
+                    break;
+                    
+                case 'status_update':
+                    console.log('📊 Status update:', data.message);
+                    // Optionally show status updates in the UI
+                    break;
+                    
+                case 'clear_confirmed':
+                    console.log('✅ Chat history cleared on server');
+                    break;
+                    
+                default:
+                    console.log('📨 Unknown message type:', data.type);
+            }
+        }
+
+        // Update connection status UI
+        function updateConnectionStatus(connected) {
+            const statusIndicator = document.getElementById('statusIndicator');
+            const statusDot = document.getElementById('statusDot');
+            const statusText = document.getElementById('statusText');
+            
+            if (connected) {
+                statusIndicator.classList.remove('disconnected');
+                statusDot.classList.remove('disconnected');
+                statusText.textContent = 'AI Agent Conectado';
+            } else {
+                statusIndicator.classList.add('disconnected');
+                statusDot.classList.add('disconnected');
+                statusText.textContent = 'Desconectado';
+            }
+        }
+
+        // Send message via WebSocket
+        function sendWebSocketMessage(type, content) {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                    type: type,
+                    content: content,
+                    timestamp: new Date().toISOString()
+                }));
+                return true;
+            } else {
+                console.error('❌ WebSocket not connected');
+                updateConnectionStatus(false);
+                return false;
+            }
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+
+            if (!message || isLoading) return;
+
+            // Add user message to chat
+            addMessage('user', message);
+            input.value = '';
+
+            // Send message via WebSocket
+            if (!sendWebSocketMessage('chat', message)) {
+                addMessage('assistant', 'Error de conexión. Asegúrate de que el servidor esté ejecutándose.');
+            }
+        }
+
+        function sendDemoMessage(message) {
+            document.getElementById('messageInput').value = message;
+            sendMessage();
+        }
+
+        function addMessage(role, content) {
+            const chatMessages = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${role}`;
+
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('es-ES', {
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+
+            const rendered = role === 'assistant'
+                ? marked.parse(content) // Convierte Markdown a HTML
+                : escapeHtml(content);  // Usuario: texto seguro
+
+            messageDiv.innerHTML = `
+                <div class="message-content">${rendered}</div>
+                <div class="message-time">${timeString}</div>
+            `;
+
+            chatMessages.appendChild(messageDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function escapeHtml(str) {
+            return str
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function setLoading(show) {
+            isLoading = show;
+            const loading = document.getElementById('loading');
+            const sendButton = document.getElementById('sendButton');
+
+            if (show) {
+                loading.classList.add('show');
+                sendButton.disabled = true;
+            } else {
+                loading.classList.remove('show');
+                sendButton.disabled = false;
+            }
+        }
+
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        function clearChat() {
+            // Clear the chat UI
+            document.getElementById('chatMessages').innerHTML = `
+                <div class="message assistant">
+                    <div class="message-content">
+                        ¡Chat limpiado! ¿En qué puedo ayudarte ahora?
+                    </div>
+                    <div class="message-time">Ahora</div>
+                </div>
+            `;
+            
+            // Send clear command via WebSocket (optional - for server-side history clearing)
+            sendWebSocketMessage('clear', '');
+        }
+
+        // Initialize WebSocket connection when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            initWebSocket();
+            document.getElementById('messageInput').focus();
+        });
+    </script>
+</body>
+</html>
